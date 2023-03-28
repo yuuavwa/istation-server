@@ -15,7 +15,7 @@ def token_required(f):
     def decorated(*args, **kwargs):
         token = request.headers.get('Authorization').split()[1] # 获取请求头中的jwt token
         try:
-            data = jwt.decode(token, app.config['WX_SECRET_KEY'], algorithms=['HS256']) # 验证jwt token
+            data = jwt.decode(token, app.config['JWT_SECRET_KEY'], algorithms=['HS256']) # 验证jwt token
             openid = data['openid'] # 获取用户openid
             user = User.query.filter_by(openid=openid).first() # 查询用户是否存在于数据库中
             return f(*args, **kwargs)
