@@ -1,15 +1,19 @@
 import requests
 import argparse
+import logging
 import yaml
 import time
 import jwt
+from logging.handlers import RotatingFileHandler
 from functools import wraps
 from flask import Flask, request, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from app.app import app, db, args
 # import models AFTER db init app
 from app.models import User
+import openai
 
+logger = logging.getLogger(__name__)
 
 
 def token_required(f):
@@ -25,6 +29,38 @@ def token_required(f):
             return jsonify({'message': 'invalid token'})
     return decorated
 
+def initialize_log():
+    logging.basicConfig(level=logging.INFO)
+    formatter = logging.Formatter('[%(asctime)s][%(name)s][%(levelname)s]: %(message)s [%(filename)s:%(lineno)d]')
+    file_log_handler = RotatingFileHandler("logs/run.log", maxBytes=1024*1024*100, backupCount=10)
+    file_log_handler.setFormatter(formatter)
+    logging.getLogger().addHandler(file_log_handler)
+
+openai.proxy = app.config['OPENAI_PROXY'] 
+@app.route('/message',methods = ['POST'])
+def mess():  # put application's code here
+    message = request.json.get('msg')
+    #print(message)
+    openai.api_key = app.config['OPENAI_API_KEY']
+    #messages = [
+    #    {"role": "system", "content": "Your name is 小智菌, known everything. speaking chinese"},
+    #    {"role": "user", "content": "What can u do?"},
+    #    {"role": "assistant", "content": "Answearing"},
+    #]
+    messages = []
+    messages.append({"role": "user", "content": message})
+    completion = openai.ChatCompletion.create(
+        model="gpt-3.5-turbo",
+        messages=messages
+    )
+
+    logger.info(messages)
+    #messages.append({"role": "assistant", "content": response["choices"][0]["message"].content})
+    res = {
+            "resmsg":completion,
+            "code":200
+            }
+    return res
 
 @app.route('/login', methods=['POST'])
 def login():
@@ -58,5 +94,6 @@ def protected():
 
 
 if __name__ == '__main__':
+    initialize_log()
     app.run(port=args.port, host="0.0.0.0")
 
